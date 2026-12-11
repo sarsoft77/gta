@@ -69,8 +69,14 @@ pub fn spawn_car(
         Camera3d::default(),
         FollowCamera,
         // слушатель пространственного звука — «уши» NPC-моторов панорамятся
-        // относительно этой камеры (gap 4 м — ширина игрушечной головки)
-        SpatialListener::new(4.0),
+        // относительно этой камеры (шаг 4 м — ширина игрушечной головки).
+        // Уши расставлены «наоборот» специально: rodio 0.22 в spatial-панораме
+        // путает каналы (эмиттер слева делает громче ПРАВЫЙ канал — смотри
+        // source/spatial.rs, left_diff_modifier), зеркальный слушатель это лечит
+        SpatialListener {
+            left_ear_offset: Vec3::X * 2.0,
+            right_ear_offset: Vec3::X * -2.0,
+        },
         Exposure::from_physical_camera(PhysicalCameraParameters {
             aperture_f_stops: 11.0,
             shutter_speed_s: 1.0 / 125.0,
