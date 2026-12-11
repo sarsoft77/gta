@@ -1,3 +1,4 @@
+mod audio;
 mod car;
 mod city;
 mod config;
@@ -27,6 +28,7 @@ fn main() {
                 (car::spawn_car, ui::spawn_hud).after(daynight::setup),
                 // трафик использует общие материалы фар игрока — только после car
                 traffic::spawn_traffic.after(car::spawn_car),
+                audio::setup_audio,
             )
                 .chain(),
         )
@@ -39,6 +41,8 @@ fn main() {
                 car::drive,
                 car::wheel_visuals,
                 car::follow_camera,
+                audio::engine_audio,
+                audio::horn,
                 ui::update_hud,
             )
                 .chain(),

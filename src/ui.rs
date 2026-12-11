@@ -38,7 +38,7 @@ pub fn spawn_hud(mut commands: Commands) {
         },
     ));
     commands.spawn((
-        Text::new("WASD/arrows - drive | Space - handbrake | R - reset"),
+        Text::new("WASD/arrows - drive | Space - handbrake | R - reset | H - horn"),
         TextFont::from_font_size(18.0),
         TextColor::from(Color::srgb(0.9, 0.9, 0.9)),
         Node {

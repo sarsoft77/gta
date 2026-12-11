@@ -5,7 +5,8 @@ edition = "2021"
 description = "Игрушечная машинка ездит по городу из лего — GTA-style toy car driving"
 
 [dependencies]
-bevy = "0.20"
+# default-фича audio тянет только vorbis; мотор (flac) и гудок (wav) — явно
+bevy = { version = "0.20", features = ["flac", "wav"] }
 rand = "0.9"
 
 # Релиз всё равно остаётся быстрым, но собирается чуть легче

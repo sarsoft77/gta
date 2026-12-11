@@ -17,6 +17,10 @@ PROFILE := $(if $(USERPROFILE),$(USERPROFILE),C:/Users/User)
 TOOLCHAIN := $(PROFILE)/scoop/apps/rustup-gnu/current/.cargo/bin;$(PROFILE)/scoop/apps/mingw/current/bin
 export PATH := $(TOOLCHAIN);$(PATH)
 
+# запуск релизного exe вне `cargo run`: Bevy ищет assets/ рядом с exe, а не
+# с проектом, если не указать корень ресурсов явной переменной окружения
+export BEVY_ASSET_ROOT := $(CURDIR)
+
 APP := gta-lego.exe
 EXE := target\release\gta-lego.exe
 
