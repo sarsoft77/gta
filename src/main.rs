@@ -29,6 +29,7 @@ fn main() {
                 // трафик использует общие материалы фар игрока — только после car
                 traffic::spawn_traffic.after(car::spawn_car),
                 audio::setup_audio,
+                audio::spawn_npc_audio.after(audio::setup_audio),
             )
                 .chain(),
         )
@@ -42,6 +43,7 @@ fn main() {
                 car::wheel_visuals,
                 car::follow_camera,
                 audio::engine_audio,
+                audio::npc_audio,
                 audio::horn,
                 ui::update_hud,
             )

@@ -66,6 +66,9 @@ pub fn spawn_car(
     commands.spawn((
         Camera3d::default(),
         FollowCamera,
+        // слушатель пространственного звука — «уши» NPC-моторов панорамятся
+        // относительно этой камеры (gap 4 м — ширина игрушечной головки)
+        SpatialListener::new(4.0),
         Exposure::from_physical_camera(PhysicalCameraParameters {
             aperture_f_stops: 11.0,
             shutter_speed_s: 1.0 / 125.0,

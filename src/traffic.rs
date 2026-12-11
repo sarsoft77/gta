@@ -41,6 +41,24 @@ pub struct Traffic {
     rng: StdRng,
 }
 
+impl Traffic {
+    /// k ближайших NPC-машинок к точке `p` как (позиция, скорость) — чтобы
+    /// звук мотора озвучивал только то, что рядом со слушателем.
+    pub fn near(&self, p: Vec2, k: usize) -> Vec<(Vec3, f32)> {
+        let mut scored: Vec<(f32, Vec3, f32)> = self
+            .cars
+            .iter()
+            .map(|c| (p.distance_squared(Vec2::new(c.pos.x, c.pos.z)), c.pos, c.speed))
+            .collect();
+        scored.sort_by(|a, b| a.0.total_cmp(&b.0));
+        scored
+            .into_iter()
+            .take(k)
+            .map(|(_, pos, speed)| (pos, speed))
+            .collect()
+    }
+}
+
 /// Смещение полосы от центра дороги, м. Дорога шириной CELL — по полосе на направление.
 const LANE_OFF: f32 = 5.0;
 /// За сколько метров до перекрёстка машина сходится с полосы к его центру.
@@ -152,7 +170,7 @@ pub fn spawn_traffic(
         let t0 = rng.random_range(0.05..0.95);
         let lane = lane_of(dir);
         let pos = its[from].lerp(its[to], t0) + lane;
-        let cruise = rng.random_range(6.0..11.5);
+        let cruise = rng.random_range(NPC_SPEED.0..NPC_SPEED.1);
         let paint = paints[rng.random_range(0..paints.len())].clone();
         let ent = commands
             .spawn((
@@ -259,11 +277,12 @@ pub fn drive_traffic(
             along > 1.0 && along < stop && lat < 3.2
         };
         let mut want = c.cruise;
-        if ahead(ppos, 9.0) {
+        if ahead(ppos, 9.0 + c.speed * 0.8) {
             want = 0.0;
         } else {
             for j in 0..n {
-                if j != i && ahead(Vec2::new(snap[j].x, snap[j].z), 11.0) {
+                // тормозной путь растёт со скоростью: иначе на скорости влетают в хвост
+                if j != i && ahead(Vec2::new(snap[j].x, snap[j].z), 8.0 + c.speed) {
                     want = 0.0;
                     break;
                 }
@@ -320,8 +339,8 @@ pub fn drive_traffic(
             let rr = NPC_RADIUS * 2.0;
             if d.length_squared() < rr * rr {
                 let push = d.normalize_or(Vec2::Y);
-                c.pos.x += push.x * 2.0 * dt;
-                c.pos.z += push.y * 2.0 * dt;
+                c.pos.x += push.x * 4.0 * dt;
+                c.pos.z += push.y * 4.0 * dt;
             }
         }
     }
