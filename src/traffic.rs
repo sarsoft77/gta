@@ -28,6 +28,8 @@ struct NpcCar {
     cruise: f32,
     from: usize,
     to: usize,
+    /// ещё не выбирал новую ногу на текущем перекрёстке
+    can_turn: bool,
 }
 
 /// Весь трафик: граф перекрёстков + состояние машинок + генератор поворотов.
@@ -39,6 +41,8 @@ pub struct Traffic {
     /// индексы соседних перекрёстков (вдоль дорог)
     adj: Vec<Vec<usize>>,
     rng: StdRng,
+    /// «стуки» NPC между собой, накопленные за кадр (0..∞, аудио забирает)
+    pub bumps: f32,
 }
 
 impl Traffic {
@@ -63,6 +67,11 @@ impl Traffic {
 const LANE_OFF: f32 = 5.0;
 /// За сколько метров до перекрёстка машина сходится с полосы к его центру.
 const LANE_FADE: f32 = 12.0;
+/// За сколько метров до центра перекрёстка начинаем заходить на новую ногу:
+/// на скорости 16 м/с радиус поворота ~6–8 м, у центра вписаться уже нельзя.
+const TURN_R: f32 = 9.0;
+/// Максимальная угловая скорость NPC, рад/с.
+const TURN_RATE: f32 = 2.6;
 
 /// Палитра корпусов NPC (sRGB).
 const PAINT: [[f32; 3]; 8] = [
@@ -219,6 +228,7 @@ pub fn spawn_traffic(
             cruise,
             from,
             to,
+            can_turn: true,
         });
     }
     commands.insert_resource(Traffic {
@@ -226,6 +236,7 @@ pub fn spawn_traffic(
         its,
         adj,
         rng,
+        bumps: 0.0,
     });
 }
 
@@ -248,6 +259,12 @@ pub fn drive_traffic(
 
     let n = traffic.cars.len();
     let snap: Vec<Vec3> = traffic.cars.iter().map(|c| c.pos).collect();
+    // снимок скоростей до мутаций — по нему считаем встречность «стуков»
+    let snap_v: Vec<Vec2> = traffic
+        .cars
+        .iter()
+        .map(|c| Vec2::new(c.yaw.cos(), -c.yaw.sin()) * c.speed)
+        .collect();
     // явный разбор по полям: ResMut дерафит весь ресурс целиком, а disjoint-заёмы
     // полей работают только через один &mut-посылок
     let t = &mut *traffic;
@@ -255,25 +272,56 @@ pub fn drive_traffic(
     let its = &t.its;
     let adj = &t.adj;
     let rng = &mut t.rng;
+    let bumps = &mut t.bumps;
 
     for i in 0..n {
         let c = &mut cars[i];
+        let fwd = Vec2::new(c.yaw.cos(), -c.yaw.sin());
+        let pos2 = Vec2::new(c.pos.x, c.pos.z);
+
+        // Перекрёсток: ногу выбираем, ещё не доехав до центра — на 16 м/с
+        // радиус поворота ~6–8 м, с центра в поворот уже не вписаться
+        if (its[c.to] - c.pos).length() < TURN_R && c.can_turn {
+            let prev = c.from;
+            c.from = c.to;
+            let mut pool: Vec<usize> = adj[c.to].iter().copied().filter(|&x| x != prev).collect();
+            if pool.is_empty() {
+                pool.push(prev);
+            }
+            let in_dir = leg_dir(its, prev, c.to);
+            let mut weighted = Vec::new();
+            for &nb in &pool {
+                // разворота нет, «прямо» вероятнее поворота
+                let w = if leg_dir(its, c.to, nb).dot(in_dir) > 0.99 {
+                    4
+                } else {
+                    1
+                };
+                for _ in 0..w {
+                    weighted.push(nb);
+                }
+            }
+            c.to = weighted[rng.random_range(0..weighted.len())];
+            c.can_turn = false;
+        } else if (its[c.to] - c.pos).length() >= TURN_R {
+            // выехали из зоны поворота — на следующем перекрёстке можно снова
+            c.can_turn = true;
+        }
+
+        // Цель — дальний перекрёсток + наша полоса (на подходе полоса гаснет)
         let dir = leg_dir(its, c.from, c.to);
         let b = its[c.to];
         let db = (b - c.pos).length();
-        // к перекрёстку подтягиваемся с полосы в его центр
-        let lane = lane_of(dir) * ((db - 3.0) / LANE_FADE).clamp(0.0, 1.0);
+        let lane = lane_of(dir) * ((db - 4.0) / LANE_FADE).clamp(0.0, 1.0);
         let mut to_t = b + lane - c.pos;
         to_t.y = 0.0;
         to_t = to_t.normalize_or(dir);
 
-        let pos2 = Vec2::new(c.pos.x, c.pos.z);
-        let fwd2 = Vec2::new(c.yaw.cos(), -c.yaw.sin());
         // «впереди на дистанции» — тормозим до нуля
         let ahead = |q: Vec2, stop: f32| -> bool {
             let d = q - pos2;
-            let along = d.dot(fwd2);
-            let lat = (d - along * fwd2).length();
+            let along = d.dot(fwd);
+            let lat = (d - along * fwd).length();
             along > 1.0 && along < stop && lat < 3.2
         };
         let mut want = c.cruise;
@@ -288,36 +336,16 @@ pub fn drive_traffic(
                 }
             }
         }
+        // Дуга: цель сильно в стороне от курса — сбрасываем газ, иначе снос
+        want *= 0.35 + 0.65 * Vec2::new(to_t.x, to_t.z).dot(fwd).clamp(0.0, 1.0);
         c.speed = if want > c.speed {
-            want.min(c.speed + 4.0 * dt)
+            want.min(c.speed + 5.0 * dt)
         } else {
             want.max(c.speed - 9.0 * dt)
         };
 
-        // перекрёсток пройден — выбираем новую ногу (не разворот, «прямо» вероятнее)
-        if db < 1.5 {
-            let prev = c.from;
-            c.from = c.to;
-            let mut pool: Vec<usize> = adj[c.to].iter().copied().filter(|&x| x != prev).collect();
-            if pool.is_empty() {
-                pool.push(prev);
-            }
-            let in_dir = leg_dir(its, prev, c.to);
-            let mut weighted = Vec::new();
-            for &nb in &pool {
-                let w = if leg_dir(its, c.to, nb).dot(in_dir) > 0.99 {
-                    4
-                } else {
-                    1
-                };
-                for _ in 0..w {
-                    weighted.push(nb);
-                }
-            }
-            c.to = weighted[rng.random_range(0..weighted.len())];
-        }
-
-        // мягко доворачиваемся к цели, едем
+        // Рулим с ограниченным угловым темпом, а едем строго по курсу машины —
+        // раньше позиция летела к цели и машины «поворачивали боком»
         let th = f32::atan2(-to_t.z, to_t.x);
         let mut dyaw = th - c.yaw;
         while dyaw > std::f32::consts::PI {
@@ -326,11 +354,14 @@ pub fn drive_traffic(
         while dyaw < -std::f32::consts::PI {
             dyaw += std::f32::consts::TAU;
         }
-        c.yaw += dyaw * (dt * 7.0).min(1.0);
-        c.pos += to_t * c.speed * dt;
+        c.yaw += dyaw.clamp(-TURN_RATE * dt, TURN_RATE * dt);
+        let fwd = Vec2::new(c.yaw.cos(), -c.yaw.sin());
+        c.pos.x += fwd.x * c.speed * dt;
+        c.pos.z += fwd.y * c.speed * dt;
         c.pos.y = ROAD_TOP;
 
         // расталкиваемся с соседями, если вписались (бывает при встрече на узком месте)
+        let vi = fwd * c.speed;
         for j in 0..n {
             if j == i {
                 continue;
@@ -341,6 +372,11 @@ pub fn drive_traffic(
                 let push = d.normalize_or(Vec2::Y);
                 c.pos.x += push.x * 4.0 * dt;
                 c.pos.z += push.y * 4.0 * dt;
+                // сближались быстрее 1 м/с — это «стук», его слышно игроку
+                let rel = (vi - snap_v[j]).dot(push);
+                if rel < -1.0 {
+                    *bumps += (-rel / 10.0).min(1.0);
+                }
             }
         }
     }

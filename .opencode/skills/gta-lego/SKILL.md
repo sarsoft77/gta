@@ -118,9 +118,13 @@ src/ui.rs            — HUD (спидометр + часы HH:MM, латини�
 - Запуск релизного exe напрямую: Bevy ищет `assets/` рядом с **exe**, а не с
   проектом → `Path not found` на все ассеты. Лечится `BEVY_ASSET_ROOT=<корень>`
   (в Makefile уже `export`-нут); при `cargo run` ставится сам.
-- Звук: `AudioSink` — компонент на том же entity, что `AudioPlayer`; чтобы
-  крутить один луп и не трогать разовые звуки — маркер-компонент (`EngineLoop`).
-  В 0.20 громкость — `Volume::Linear(x)` (никакого `Volume::new`).
+- Звук: `AudioSink`/`SpatialAudioSink` — компонент на том же entity, что и
+  `AudioPlayer`; чтобы крутить один луп и не трогать разовые звуки — маркер
+  (`EngineLoop`/`NpcEngineSlot`). В 0.20 громкость — `Volume::Linear(x)`
+  (никакого `Volume::new`), WAV из байтов — `AudioSource { bytes: wav.into() }`.
+- Spatial-звук rodio затухает как 1/d² **в координатах мира**: в метрах звук
+  глохнет за ~10 м. Для больших миров — `SpatialScale(0.01..0.03)`
+  (панораме масштаб не мешает, убивает только дистанционное затухание).
 
 ## День/ночь, свет, материалы (daynight.rs)
 

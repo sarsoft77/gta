@@ -21,6 +21,8 @@ pub struct Car {
     pub steer: f32,
     /// Сглаженный визуальный угол передних колёс, рад.
     pub steer_vis: f32,
+    /// В этом кадре был удар (здание или NPC) — аудио играет «стук».
+    pub bumped: bool,
 }
 
 #[derive(Component)]
@@ -133,6 +135,7 @@ pub fn spawn_car(
                 roll: 0.0,
                 steer: 0.0,
                 steer_vis: 0.0,
+                bumped: false,
             },
             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(heading)),
             Visibility::default(),
@@ -386,6 +389,7 @@ pub fn drive(
     if crashed {
         car.speed *= 0.35;
     }
+    car.bumped = crashed;
 
     tr.translation = p;
     tr.rotation = rot;

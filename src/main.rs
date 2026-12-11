@@ -45,6 +45,7 @@ fn main() {
                 audio::engine_audio,
                 audio::npc_audio,
                 audio::horn,
+                audio::collision_sfx,
                 ui::update_hud,
             )
                 .chain(),
