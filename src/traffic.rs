@@ -372,10 +372,13 @@ pub fn drive_traffic(
                 let push = d.normalize_or(Vec2::Y);
                 c.pos.x += push.x * 4.0 * dt;
                 c.pos.z += push.y * 4.0 * dt;
-                // сближались быстрее 1 м/с — это «стук», его слышно игроку
+                // сближались быстрее 1 м/с — это «стук», но слышен он только
+                // вблизи игрока: чужие аварии в паре кварталов не должны долбить
                 let rel = (vi - snap_v[j]).dot(push);
                 if rel < -1.0 {
-                    *bumps += (-rel / 10.0).min(1.0);
+                    let dpl = Vec2::new(c.pos.x, c.pos.z).distance(ppos);
+                    let near = (1.0 - dpl / 80.0).clamp(0.0, 1.0);
+                    *bumps += (-rel / 10.0).min(1.0) * near;
                 }
             }
         }

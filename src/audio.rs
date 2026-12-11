@@ -123,6 +123,9 @@ pub fn spawn_npc_audio(mut commands: Commands, sounds: Res<Sounds>) {
     for _ in 0..NPC_AUDIO_SLOTS {
         commands.spawn((
             NpcEngineSlot,
+            // Transform обязателен: без него у sink нет GlobalTransform,
+            // Bevy не знает позицию эмиттера, и наш запрос к слотам не срабатывает
+            Transform::from_xyz(0.0, -1000.0, 0.0),
             AudioPlayer::new(sounds.engine.clone()),
             PlaybackSettings::LOOP
                 .with_volume(Volume::Linear(0.0))
