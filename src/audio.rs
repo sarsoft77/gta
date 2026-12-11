@@ -124,7 +124,7 @@ pub fn engine_audio(
     let frac = (car.speed.abs() / MAX_SPEED).clamp(0.0, 1.0);
     // запись сама по себе низкочастотный гул (<80 Гц) — на ноутбучных
     // динамиках такая громкость почти не читается, поэтому кривая жирная
-    let loud = 0.22 + 0.65 * frac * frac;
+    let loud = 0.30 + 0.70 * frac * frac;
     let (wi, wh, pi, ph) = rpm_blend(frac);
     for mut sink in idles.iter_mut() {
         sink.set_volume(Volume::Linear(loud * wi));
@@ -200,7 +200,7 @@ pub fn npc_audio(
             let d = pp.distance(Vec2::new(pos.x, pos.z));
             let far = (1.0 - d / 150.0).clamp(0.0, 1.0);
             let frac = (spd / MAX_SPEED).clamp(0.0, 1.0);
-            let loud = far * (0.25 + 0.55 * frac * frac);
+            let loud = far * (0.35 + 0.65 * frac * frac);
             let (wi, wh, pi, ph) = rpm_blend(frac);
             a.0.set_volume(Volume::Linear(loud * wi));
             a.0.set_speed(pi);
@@ -220,7 +220,7 @@ pub fn horn(keys: Res<ButtonInput<KeyCode>>, sounds: Res<Sounds>, mut commands: 
     if keys.just_pressed(KeyCode::KeyH) {
         commands.spawn((
             AudioPlayer::new(sounds.horn.clone()),
-            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.7)),
+            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.9)),
         ));
     }
 }
@@ -251,7 +251,7 @@ pub fn collision_sfx(
         *cooldown = 0.2;
         commands.spawn((
             AudioPlayer::new(sounds.knock.clone()),
-            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.55 * impact.min(1.0))),
+            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.75 * impact.min(1.0))),
         ));
     }
 }
