@@ -1,0 +1,20 @@
+[package]
+name = "gta-lego"
+version = "0.1.0"
+edition = "2021"
+description = "Игрушечная машинка ездит по городу из лего — GTA-style toy car driving"
+
+[dependencies]
+bevy = "0.20"
+rand = "0.9"
+
+# Релиз всё равно остаётся быстрым, но собирается чуть легче
+[profile.release]
+opt-level = 2
+
+# Для ежедневной итерации: Bevy в dev тоже должен летать
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
