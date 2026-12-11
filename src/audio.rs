@@ -49,7 +49,7 @@ pub struct Sounds {
 #[inline]
 fn rpm_blend(frac: f32) -> (f32, f32, f32, f32) {
     let x = ((frac - 0.25) / 0.55).clamp(0.0, 1.0);
-    (1.0 - x, x, 1.0 + 0.12 * x, 0.94 + 0.30 * x)
+    (1.0 - x, x, 1.10 + 0.15 * x, 1.0 + 0.35 * x)
 }
 
 /// Синтез игрушечного «тука»: короткий низкочастотный гулковый удар плюс
@@ -103,7 +103,7 @@ pub fn setup_audio(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         EngineIdle,
         AudioPlayer::new(engine_idle),
-        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.10)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.22)),
     ));
     commands.spawn((
         EngineHi,
@@ -122,7 +122,9 @@ pub fn engine_audio(
         return;
     };
     let frac = (car.speed.abs() / MAX_SPEED).clamp(0.0, 1.0);
-    let loud = 0.10 + 0.42 * frac * frac;
+    // запись сама по себе низкочастотный гул (<80 Гц) — на ноутбучных
+    // динамиках такая громкость почти не читается, поэтому кривая жирная
+    let loud = 0.22 + 0.65 * frac * frac;
     let (wi, wh, pi, ph) = rpm_blend(frac);
     for mut sink in idles.iter_mut() {
         sink.set_volume(Volume::Linear(loud * wi));
@@ -198,7 +200,7 @@ pub fn npc_audio(
             let d = pp.distance(Vec2::new(pos.x, pos.z));
             let far = (1.0 - d / 150.0).clamp(0.0, 1.0);
             let frac = (spd / MAX_SPEED).clamp(0.0, 1.0);
-            let loud = far * (0.10 + 0.30 * frac * frac);
+            let loud = far * (0.25 + 0.55 * frac * frac);
             let (wi, wh, pi, ph) = rpm_blend(frac);
             a.0.set_volume(Volume::Linear(loud * wi));
             a.0.set_speed(pi);
@@ -218,7 +220,7 @@ pub fn horn(keys: Res<ButtonInput<KeyCode>>, sounds: Res<Sounds>, mut commands: 
     if keys.just_pressed(KeyCode::KeyH) {
         commands.spawn((
             AudioPlayer::new(sounds.horn.clone()),
-            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.55)),
+            PlaybackSettings::DESPAWN.with_volume(Volume::Linear(0.7)),
         ));
     }
 }
